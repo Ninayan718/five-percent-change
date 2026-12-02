@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="5%改变">
+<meta name="theme-color" content="#E07A5F">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>5% 改变实验</title>
+<style>
+:root{
+  --bg:#FBF8F4; --surface:#FFFFFF; --text:#3D3632; --soft:#948A82;
+  --primary:#E07A5F; --primary-d:#C9654C; --primary-l:#FCEEE8;
+  --accent:#81B29A; --accent-l:#EAF3EE; --line:#EEE7DF;
+  --warn:#D9A441; --shadow:0 4px 20px rgba(90,70,55,.07); --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;
+  padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+.top{padding:22px 18px 14px;position:sticky;top:0;background:var(--bg);z-index:5}
+.top h1{font-size:22px;margin:0;letter-spacing:.5px;font-weight:700}
+.top h1 em{font-style:normal;color:var(--primary)}
+.top p{margin:4px 0 0;color:var(--soft);font-size:12.5px}
+main{flex:1;padding:4px 14px 18px}
+.page{display:none;animation:fade .25s ease}
+.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);
+  padding:16px;margin-bottom:12px;border:1px solid var(--line)}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:700}
+.muted{color:var(--soft);font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.btn{border:0;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;
+  cursor:pointer;background:var(--primary-l);color:var(--primary-d);transition:.15s;
+  font-family:inherit}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--primary);color:#fff}
+.btn.gr{background:var(--accent-l);color:#4E7C66}
+.btn.gh{background:transparent;border:1px solid var(--line);color:var(--soft)}
+.btn.sm{padding:7px 11px;font-size:12.5px;border-radius:10px}
+.btn.blk{width:100%}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.pill.on{background:var(--accent-l);color:#4E7C66}
+.pill.off{background:#F2EFEB;color:#9A9088}
+.sec-title{font-size:12px;color:var(--soft);font-weight:600;letter-spacing:1px;
+  margin:18px 2px 8px;text-transform:uppercase}
+.empty{text-align:center;padding:46px 20px;color:var(--soft)}
+.empty .ic{font-size:38px;margin-bottom:10px;color:var(--primary-l)}
+.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+.today-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.today-head .date{font-size:13px;color:var(--soft)}
+.today-head .num{font-size:26px;font-weight:700}
+.today-head .num span{font-size:14px;color:var(--soft);font-weight:500}
+.prog{height:7px;background:#F0EBE5;border-radius:10px;overflow:hidden;margin-top:9px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--primary),var(--accent));
+  border-radius:10px;transition:width .4s}
+.exp-item{border-left:3px solid var(--primary);padding-left:12px;margin-bottom:10px}
+.exp-item:last-child{margin-bottom:0}
+.exp-item .nm{font-weight:700;font-size:14.5px}
+.exp-item .act{color:var(--soft);font-size:12.5px;margin:2px 0 9px}
+.mark{display:flex;gap:8px}
+.mark button{flex:1;padding:9px;border-radius:11px;border:1px solid var(--line);
+  background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:var(--soft);
+  font-family:inherit;transition:.15s}
+.mark button.yes.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.mark button.no.sel{background:#B9B0A8;border-color:#B9B0A8;color:#fff}
+.done-tag{font-size:12px;font-weight:600;padding:5px 10px;border-radius:9px}
+.done-tag.y{background:var(--accent-l);color:#4E7C66}
+.done-tag.n{background:#F5F1ED;color:#A79D94}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+.stat{background:var(--bg);border-radius:13px;padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--primary);line-height:1.2}
+.stat small{color:var(--soft);font-size:11px}
+.heat{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+.heat i{width:17px;height:17px;border-radius:5px;display:block;position:relative}
+.heat i.y{background:var(--accent)}
+.heat i.n{background:#E5DED6}
+.heat i.q{background:#F3EFEA;border:1px dashed var(--line)}
+.heat i.t{background:var(--primary)}
+.heat i.f{background:#F7F4F0;border:1px solid var(--line)}
+.trend{display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:12px;
+  padding-bottom:2px;border-bottom:1px solid var(--line)}
+.trend .bar{flex:1;background:var(--primary-l);border-radius:4px 4px 0 0;min-height:3px;
+  position:relative;transition:height .4s}
+.trend .bar.hi{background:var(--primary)}
+.insight{background:var(--accent-l);border-radius:13px;padding:12px 14px;margin-bottom:9px;
+  font-size:13.5px;color:#406A55;line-height:1.6}
+.insight b{color:#2E5A44}
+.form-field{margin-bottom:14px}
+.form-field label{display:block;font-size:12.5px;font-weight:600;color:var(--soft);margin-bottom:6px}
+.form-field input,.form-field textarea{width:100%;border:1px solid var(--line);border-radius:12px;
+  padding:11px 12px;font-size:14px;font-family:inherit;color:var(--text);background:#fff;
+  resize:vertical;outline:none;transition:.15s}
+.form-field input:focus,.form-field textarea:focus{border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--primary-l)}
+.form-field textarea{min-height:62px}
+.hint{font-size:11.5px;color:var(--soft);margin-top:5px}
+.mask{position:fixed;inset:0;background:rgba(40,30,25,.42);z-index:50;display:flex;
+  align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet{background:var(--surface);width:100%;max-width:480px;border-radius:22px 22px 0 0;
+  padding:20px 18px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto}
+.sheet h3{margin:0 0 16px;font-size:17px}
+.sheet .x{float:right;color:var(--soft);font-size:22px;line-height:1;cursor:pointer}
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;
+  background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  display:flex;z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;border:0;background:none;padding:11px 4px 9px;cursor:pointer;
+  color:var(--soft);font-size:11px;font-family:inherit;display:flex;flex-direction:column;
+  align-items:center;gap:3px;transition:.15s}
+.tabbar button .ti{font-size:20px;line-height:1}
+.tabbar button.on{color:var(--primary);font-weight:700}
+.tabbar button.on .ti{transform:translateY(-1px)}
+.toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);background:#3D3632;
+  color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;z-index:80;
+  box-shadow:0 6px 24px rgba(0,0,0,.2);animation:fade .2s;white-space:nowrap}
+.share-prev{width:100%;max-width:340px;display:block;margin:0 auto;border-radius:12px;
+  box-shadow:var(--shadow);border:1px solid var(--line)}
+.seg{display:flex;background:#F1ECE6;border-radius:11px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-size:13px;
+  font-weight:600;color:var(--soft);cursor:pointer;font-family:inherit}
+.seg button.on{background:#fff;color:var(--primary);box-shadow:0 1px 5px rgba(0,0,0,.06)}
+.copybox{background:var(--bg);border-radius:12px;padding:12px;font-size:13px;
+  line-height:1.7;color:#5A514B;max-height:150px;overflow-y:auto;margin-bottom:12px;
+  white-space:pre-wrap;word-break:break-word;border:1px solid var(--line)}
+select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;
+  font-size:14px;font-family:inherit;color:var(--text);background:#fff;outline:none}
+.exp-actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+.info-line{font-size:12px;color:var(--soft);margin-top:6px}
+.divider{height:1px;background:var(--line);margin:14px 0}
+@media(min-width:520px){.app{box-shadow:0 0 40px rgba(90,70,55,.06);min-height:100vh}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>5% <em>改变实验</em></h1>
+    <p>每天一点点，只做一项也算没断</p>
+  </div>
+  <main>
+    <section class="page on" id="p-today"></section>
+    <section class="page" id="p-exp"></section>
+    <section class="page" id="p-data"></section>
+    <section class="page" id="p-share"></section>
+  </main>
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="today" class="on"><span class="ti">◉</span>今日</button>
+    <button data-tab="exp"><span class="ti">◇</span>实验</button>
+    <button data-tab="data"><span class="ti">▤</span>数据</button>
+    <button data-tab="share"><span class="ti">↗</span>分享</button>
+  </nav>
+</div>
+<div id="modal"></div>
+<script>
+(function(){
+'use strict';
+
+/* ========== 存储 ========== */
+const KEY='five-percent-change-v1';
+let S=load();
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){const d=JSON.parse(raw);if(d&&Array.isArray(d.experiments)&&d.records)return d;}
+  }catch(e){}
+  return {version:1,experiments:[],records:{}};
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}
+  catch(e){toast('保存失败：存储空间可能已满')}
+}
+
+/* ========== 工具 ========== */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function today(){return fmt(new Date())}
+function shift(ds,n){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return fmt(d)}
+function dateCN(ds){const d=new Date(ds+'T00:00:00');return (d.getMonth()+1)+'月'+d.getDate()+'日'}
+function weekCN(ds){return '周'+'日一二三四五六'[new Date(ds+'T00:00:00').getDay()]}
+function uid(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function toast(msg){
+  const old=document.querySelector('.toast');if(old)old.remove();
+  const el=document.createElement('div');el.className='toast';el.textContent=msg;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2200);
+}
+
+/* ========== 计算 ========== */
+function shouldDo(e,ds){
+  if(ds<e.createdAt)return false;
+  if(e.status==='ended'&&e.endedAt&&ds>e.endedAt)return false;
+  return true;
+}
+function calcStreak(e){
+  let cur=today();
+  if(!(S.records[cur]&&S.records[cur][e.id]===1))cur=shift(cur,-1);
+  let n=0;
+  while(shouldDo(e,cur)){
+    const r=S.records[cur];
+    if(r&&r[e.id]===1){n++;cur=shift(cur,-1)}else break;
+  }
+  return n;
+}
+function calcRate(e){
+  let done=0,total=0;
+  for(const ds in S.records){
+    if(!shouldDo(e,ds))continue;
+    const r=S.records[ds];
+    if(r[e.id]===1){done++;total++}
+    else if(r[e.id]===0){total++}
+  }
+  return {done,total,rate:total?Math.round(done/total*100):0};
+}
+function recentDays(n){const a=[],t=today();for(let i=n-1;i>=0;i--)a.push(shift(t,-i));return a}
+function recordDays(){return Object.keys(S.records).filter(d=>Object.keys(S.records[d]).length).length}
+
+function insights(){
+  const out=[];
+  if(!S.experiments.length)return ['还没有实验。先添加一个你想改变的小项目吧。'];
+  let td=0,tt=0;
+  S.experiments.forEach(e=>{const s=calcRate(e);td+=s.done;tt+=s.total});
+  out.push('你一共记录了 <b>'+recordDays()+'</b> 天，累计完成 <b>'+td+'</b> 次小动作。');
+  let best=null;
+  S.experiments.forEach(e=>{const st=calcStreak(e);if(st>0&&(!best||st>best.st))best={e,st}});
+  if(best)out.push('「<b>'+esc(best.e.name)+'</b>」已经连续 <b>'+best.st+'</b> 天。'+(best.st>=7?'可以试试把它升级成 10% 了。':'保持住，别断。'));
+  let worst=null;
+  S.experiments.forEach(e=>{const s=calcRate(e);if(s.total>=3&&(!worst||s.rate<worst.r))worst={e,r:s.rate}});
+  if(worst&&worst.r<60)out.push('「<b>'+esc(worst.e.name)+'</b>」完成率 '+worst.r+'%，有点难。要不要把小动作再切小一点？');
+  const wc=[0,0,0,0,0,0,0],wd=[0,0,0,0,0,0,0];
+  for(const ds in S.records){
+    const w=new Date(ds+'T00:00:00').getDay();
+    for(const id in S.records[ds]){wc[w]++;if(S.records[ds][id]===1)wd[w]++}
+  }
+  let wbad=-1,wr=101;
+  for(let i=0;i<7;i++){if(wc[i]>=3){const r=wd[i]/wc[i];if(r<wr){wr=r;wbad=i}}}
+  if(wbad>=0)out.push('「<b>'+'日一二三四五六'[wbad]+'</b>」是你最容易断的一天，完成率仅 '+Math.round(wr*100)+'%。可以把动作缩到 1 分钟试试。');
+  if(tt&&Math.round(td/tt*100)>=80&&tt>=7)out.push('整体完成率 <b>'+Math.round(td/tt*100)+'%</b>，稳稳的。三分钟热度也能攒出成果。');
+  return out;
+}
+
+/* ========== 渲染 ========== */
+function renderToday(){
+  const act=S.experiments.filter(e=>e.status==='active');
+  const t=today(),rec=S.records[t]||{};
+  const done=act.filter(e=>rec[e.id]===1).length;
+  const marked=act.filter(e=>rec[e.id]!==undefined).length;
+  let h=`<div class="today-head"><div><div class="date">${dateCN(t)} ${weekCN(t)}</div>
+    <div class="num">${done}<span> / ${act.length} 已做</span></div></div>
+    <div class="muted">今日已记 ${marked} 项</div></div>
+    <div class="prog"><i style="width:${act.length?done/act.length*100:0}%"></i></div>`;
+  if(!act.length){
+    h+=`<div class="card empty"><div class="ic">◇</div><b>还没有进行中的实验</b>
+      <div>去「实验」页添加一个小改变吧</div>
+      <div style="margin-top:16px"><button class="btn pri" data-act="new">添加第一个实验</button></div></div>`;
+  }else{
+    h+='<div class="sec-title">今天的小动作</div>';
+    act.forEach(e=>{
+      const v=rec[e.id];
+      h+=`<div class="card"><div class="exp-item">
+        <div class="row between"><div class="nm">${esc(e.name)}</div>
+        ${v===1?'<span class="done-tag y">已做</span>':v===0?'<span class="done-tag n">没做</span>':''}</div>
+        <div class="act">${esc(e.action||e.after||'')}</div>
+        <div class="mark">
+          <button class="yes${v===1?' sel':''}" data-act="mark" data-id="${e.id}" data-v="1">做了</button>
+          <button class="no${v===0?' sel':''}" data-act="mark" data-id="${e.id}" data-v="0">没做</button>
+        </div></div></div>`;
+    });
+  }
+  h+=`<div class="card" style="background:var(--primary-l);border-color:transparent">
+    <div class="muted" style="color:var(--primary-d)">5% 改变不是要你做到完美，是把「全部做到」换成「先做一点点」。今天只做一项，也算没断。</div></div>`;
+  document.getElementById('p-today').innerHTML=h;
+}
+
+function renderExp(){
+  let h=`<div class="row between" style="margin:6px 2px 12px"><div class="muted">共 ${S.experiments.length} 个实验</div>
+    <button class="btn pri sm" data-act="new">+ 新建实验</button></div>`;
+  if(!S.experiments.length){
+    h+=`<div class="card empty"><div class="ic">◇</div><b>从 5% 开始</b>
+      <div>先说清之前怎样、现在想怎么改，<br>再定一个每天都能做的小动作。</div>
+      <div style="margin-top:16px"><button class="btn pri" data-act="new">添加第一个实验</button></div></div>`;
+  }else{
+    S.experiments.forEach(e=>{
+      const st=calcRate(e);
+      h+=`<div class="card"><div class="row between"><div class="grow">
+        <div class="row" style="gap:8px;flex-wrap:wrap"><b style="font-size:15px">${esc(e.name)}</b>
+        <span class="pill ${e.status==='active'?'on':'off'}">${e.status==='active'?'进行中':'已结束'}</span></div>
+        <div class="info-line">开始于 ${dateCN(e.createdAt)} · 完成 ${st.done} 次 · 完成率 ${st.rate}%</div>
+        </div></div>
+        <div class="divider" style="margin:11px 0"></div>
+        <div style="font-size:12.5px;color:var(--soft)">之前：${esc(e.before||'—')}</div>
+        <div style="font-size:12.5px;color:var(--soft);margin-top:3px">现在：${esc(e.after||'—')}</div>
+        <div style="background:var(--primary-l);border-radius:10px;padding:8px 11px;margin-top:9px;font-size:13px;color:var(--primary-d)">小动作：${esc(e.action||'—')}</div>
+        <div class="exp-actions">
+          <button class="btn sm gh" data-act="edit" data-id="${e.id}">编辑</button>
+          <button class="btn sm ${e.status==='active'?'gh':'gr'}" data-act="toggle" data-id="${e.id}">${e.status==='active'?'结束实验':'重新开始'}</button>
+          <button class="btn sm gh" data-act="del" data-id="${e.id}">删除</button>
+        </div></div>`;
+    });
+  }
+  h+=`<div class="card"><div class="sec-title" style="margin-top:0">数据管理</div>
+    <div class="muted" style="margin-bottom:10px">数据只存在这台设备。换手机或清缓存前记得导出。</div>
+    <div class="row"><button class="btn sm gr grow" data-act="export">导出备份</button>
+    <button class="btn sm gh grow" data-act="import">导入备份</button></div></div>`;
+  document.getElementById('p-exp').innerHTML=h;
+}
+
+function renderData(){
+  const all=S.experiments;
+  let h='';
+  if(!all.length){
+    h='<div class="card empty"><div class="ic">▤</div><b>还没有数据</b><div>添加实验并记录几天后，这里会显示你的变化曲线</div></div>';
+    document.getElementById('p-data').innerHTML=h;return;
+  }
+  let td=0,tt=0;
+  all.forEach(e=>{const s=calcRate(e);td+=s.done;tt+=s.total});
+  h+=`<div class="card"><h2>总览</h2><div class="muted">从开始记录到现在</div>
+    <div class="stat-grid"><div class="stat"><b>${all.filter(e=>e.status==='active').length}</b><small>进行中</small></div>
+    <div class="stat"><b>${recordDays()}</b><small>记录天数</small></div>
+    <div class="stat"><b>${tt?Math.round(td/tt*100):0}%</b><small>总完成率</small></div></div></div>`;
+  all.forEach(e=>{
+    const st=calcRate(e),streak=calcStreak(e),ds=recentDays(14);
+    h+=`<div class="card"><div class="row between"><h2>${esc(e.name)}</h2>
+      <span class="pill ${e.status==='active'?'on':'off'}">${e.status==='active'?'进行中':'已结束'}</span></div>
+      <div class="stat-grid"><div class="stat"><b>${streak}</b><small>连续天数</small></div>
+      <div class="stat"><b>${st.rate}%</b><small>完成率</small></div>
+      <div class="stat"><b>${st.done}</b><small>累计做了</small></div></div>
+      <div class="muted" style="margin-top:14px">最近 14 天（绿=做了，灰=没做，虚线=未记录）</div><div class="heat">`;
+    ds.forEach(d=>{
+      const v=S.records[d]?S.records[d][e.id]:undefined;
+      const cls=v===1?'y':v===0?'n':shouldDo(e,d)?'f':'q';
+      h+=`<i class="${cls}" title="${d}"></i>`;
+    });
+    h+='</div></div>';
+  });
+  h+='<div class="card"><h2>最近 14 天趋势</h2><div class="muted">每天完成的小动作占比</div><div class="trend">';
+  recentDays(14).forEach(d=>{
+    const act=all.filter(e=>shouldDo(e,d));
+    const done=act.filter(e=>S.records[d]&&S.records[d][e.id]===1).length;
+    const pct=act.length?done/act.length*100:0;
+    h+=`<div class="bar${pct>=60?' hi':''}" style="height:${Math.max(3,pct)}%" title="${dateCN(d)} ${Math.round(pct)}%"></div>`;
+  });
+  h+='</div><div class="row between muted" style="font-size:11px;margin-top:6px"><span>14 天前</span><span>今天</span></div></div>';
+  h+='<div class="sec-title">给你的观察</div>';
+  insights().forEach(t=>{h+=`<div class="insight">${t}</div>`});
+  document.getElementById('p-data').innerHTML=h;
+}
+
+function renderShare(){
+  let h='';
+  if(!S.experiments.length){
+    h='<div class="card empty"><div class="ic">↗</div><b>还没有可分享的内容</b><div>先添加一个实验并记录几天</div></div>';
+    document.getElementById('p-share').innerHTML=h;return;
+  }
+  h=`<div class="card"><h2>生成分享长图</h2>
+    <div class="muted" style="margin-bottom:12px">文字和数据已经排在同一张图里，保存后可直接发公众号或小红书</div>
+    <div class="form-field" style="margin-bottom:10px"><label>选择实验</label><select id="shareSel">`;
+  S.experiments.forEach(e=>{h+=`<option value="${e.id}">${esc(e.name)}</option>`});
+  h+=`</select></div>
+    <div class="seg" id="shareStyle"><button class="on" data-style="xhs">小红书风</button><button data-style="gzh">公众号风</button></div>
+    <div style="text-align:center"><canvas class="share-prev" id="shareCv"></canvas></div>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <button class="btn pri grow" data-act="dl">保存图片</button>
+      <button class="btn gr grow" data-act="copy">复制文案</button></div></div>
+    <div class="card"><h2>文案预览</h2><div class="copybox" id="copyText"></div>
+    <div class="muted">点「复制文案」会复制上面这段，配合图片一起发效果更好</div></div>`;
+  document.getElementById('p-share').innerHTML=h;
+  drawShare();
+}
+
+function render(){renderToday();renderExp();renderData();renderShare()}
+
+/* ========== 分享长图 ========== */
+function rr(ctx,x,y,w,h,r,fill){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+}
+function wrap(ctx,text,maxW,maxLines){
+  const lines=[];let cur='';
+  for(const ch of String(text||'')){
+    if(ctx.measureText(cur+ch).width>maxW&&cur){lines.push(cur);cur=ch}else cur+=ch;
+  }
+  if(cur)lines.push(cur);
+  if(maxLines&&lines.length>maxLines){lines.length=maxLines;lines[maxLines-1]=lines[maxLines-1].slice(0,-1)+'…'}
+  return lines;
+}
+function buildCopy(e,style){
+  const st=calcRate(e),streak=calcStreak(e);
+  if(style==='gzh'){
+    return `【5% 改变实验 · ${e.name}】\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n每天的小动作：${e.action||'—'}\n\n记录了 ${st.total} 天，做了 ${st.done} 次，完成率 ${st.rate}%。最长连续 ${streak} 天。\n\n不需要一下子变好。把「全部做到」换成「先做一点点」，三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #小言的爱与成长`;
+  }
+  return `${e.name}｜第 ${st.total} 天，完成率 ${st.rate}%\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n每天只做一件事：${e.action||'—'}\n\n连续 ${streak} 天，累计做了 ${st.done} 次。\n原来改变不用狠，5% 就够。\n\n三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #三分钟热度也没关系 #自我观察 #小改变`;
+}
+function drawShare(){
+  const sel=document.getElementById('shareSel');if(!sel)return;
+  const e=S.experiments.find(x=>x.id===sel.value);if(!e)return;
+  const sb=document.querySelector('#shareStyle button.on');
+  const style=sb?sb.dataset.style:'xhs';
+  const cv=document.getElementById('shareCv');if(!cv)return;
+  const ctx=cv.getContext('2d');
+  const W=750,H=1180,sc=2;
+  cv.width=W*sc;cv.height=H*sc;cv.style.width=W/2.2+'px';
+  ctx.scale(sc,sc);
+  const gzh=style==='gzh';
+  const pri=gzh?'#5C7F6E':'#E07A5F', priD=gzh?'#3E6352':'#C9654C';
+  const priL=gzh?'#EAF3ED':'#FCEEE8', acc=gzh?'#7A9E88':'#81B29A';
+  const bg=gzh?'#F7F8F4':'#FFF8F3', text='#3D3632', soft='#948A82', line='#E8E1D9';
+  const F='-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=pri;ctx.fillRect(0,0,W,10);
+  rr(ctx,48,48,158,36,18,pri);
+  ctx.fillStyle='#fff';ctx.font='bold 17px '+F;ctx.fillText('5% 改变实验',72,73);
+  ctx.fillStyle=text;ctx.font='bold 38px '+F;
+  const tl=wrap(ctx,e.name,W-96,2);
+  tl.forEach((l,i)=>ctx.fillText(l,48,142+i*48));
+  let y=142+tl.length*48+8;
+  ctx.fillStyle=soft;ctx.font='17px '+F;
+  ctx.fillText('小言的爱与成长 · 三分钟热度也没关系',48,y);
+  y+=26;ctx.strokeStyle=line;ctx.beginPath();ctx.moveTo(48,y);ctx.lineTo(W-48,y);ctx.stroke();
+  y+=26;
+  rr(ctx,48,y,W-96,96,14,'#fff');
+  ctx.fillStyle=soft;ctx.font='15px '+F;ctx.fillText('之前是这样的',68,y+30);
+  ctx.fillStyle=text;ctx.font='21px '+F;
+  wrap(ctx,e.before||'—',W-136,2).forEach((l,i)=>ctx.fillText(l,68,y+60+i*29));
+  y+=108;
+  rr(ctx,48,y,W-96,96,14,'#fff');
+  ctx.fillStyle=acc;ctx.font='15px '+F;ctx.fillText('现在想这样改',68,y+30);
+  ctx.fillStyle=text;ctx.font='21px '+F;
+  wrap(ctx,e.after||'—',W-136,2).forEach((l,i)=>ctx.fillText(l,68,y+60+i*29));
+  y+=108;
+  rr(ctx,48,y,W-96,102,14,priL);
+  ctx.fillStyle=pri;ctx.font='bold 15px '+F;ctx.fillText('每天的小动作',68,y+31);
+  ctx.fillStyle=priD;ctx.font='bold 23px '+F;
+  wrap(ctx,e.action||'—',W-136,2).forEach((l,i)=>ctx.fillText(l,68,y+65+i*31));
+  y+=122;
+  const st=calcRate(e),streak=calcStreak(e);
+  const cw=(W-96-20)/3;
+  [[streak,'连续天数'],[st.rate+'%','完成率'],[st.done,'累计做了']].forEach((v,i)=>{
+    const x=48+i*(cw+10);
+    rr(ctx,x,y,cw,88,13,'#fff');ctx.textAlign='center';
+    ctx.fillStyle=pri;ctx.font='bold 30px '+F;ctx.fillText(String(v[0]),x+cw/2,y+46);
+    ctx.fillStyle=soft;ctx.font='13px '+F;ctx.fillText(v[1],x+cw/2,y+70);
+    ctx.textAlign='left';
+  });
+  y+=106;
+  ctx.fillStyle=soft;ctx.font='14px '+F;ctx.fillText('最近 14 天',48,y+16);
+  y+=32;
+  recentDays(14).forEach((d,i)=>{
+    const v=S.records[d]?S.records[d][e.id]:undefined;
+    const c=v===1?acc:v===0?'#E5DED6':shouldDo(e,d)?'#F5F1ED':'#FAF7F3';
+    const x=48+i*47;
+    rr(ctx,x,y,40,40,9,c);
+    if(v===1){ctx.fillStyle='#fff';ctx.font='bold 16px '+F;ctx.textAlign='center';ctx.fillText('✓',x+20,y+26);ctx.textAlign='left'}
+  });
+  y+=62;
+  rr(ctx,48,y,W-96,88,14,priL);
+  ctx.fillStyle=priD;ctx.font='bold 23px '+F;ctx.fillText('不需要一下子变好，5% 就够。',70,y+53);
+  y+=108;
+  ctx.fillStyle=pri;ctx.font='15px '+F;
+  ctx.fillText('#5%改变实验  #三分钟热度也没关系  #自我观察',48,y+22);
+  y+=56;
+  ctx.strokeStyle=line;ctx.beginPath();ctx.moveTo(48,y);ctx.lineTo(W-48,y);ctx.stroke();
+  ctx.fillStyle=soft;ctx.font='14px '+F;ctx.fillText('小言的爱与成长',48,y+34);
+  ctx.textAlign='right';ctx.fillText('已记录 '+st.total+' 天',W-48,y+34);ctx.textAlign='left';
+  const box=document.getElementById('copyText');if(box)box.textContent=buildCopy(e,style);
+}
+
+/* ========== 弹窗 ========== */
+function closeModal(){document.getElementById('modal').innerHTML=''}
+function openExpForm(id){
+  const e=id?S.experiments.find(x=>x.id===id):null;
+  document.getElementById('modal').innerHTML=`<div class="mask" data-act="close">
+    <div class="sheet" data-stop="1">
+      <span class="x" data-act="close">×</span><h3>${e?'编辑实验':'新建 5% 改变实验'}</h3>
+      ${e?'':'<div class="muted" style="margin:-8px 0 16px">先说清之前怎样、现在想怎么改，再定一个每天能做的小动作。</div>'}
+      <div class="form-field"><label>项目名</label><input id="f-name" value="${esc(e?e.name:'')}" placeholder="例如：睡前不刷手机"></div>
+      <div class="form-field"><label>之前是怎么样的</label><textarea id="f-before" placeholder="例如：睡前刷手机 60 分钟，越刷越精神">${esc(e?e.before:'')}</textarea></div>
+      <div class="form-field"><label>现在要怎么改</label><textarea id="f-after" placeholder="例如：睡前改成读几页书，困了就睡">${esc(e?e.after:'')}</textarea></div>
+      <div class="form-field"><label>具体的小动作</label><textarea id="f-action" placeholder="例如：躺下后读 5 页书，手机放客厅">${esc(e?e.action:'')}</textarea>
+        <div class="hint">越小越好，小到不可能失败</div></div>
+      <button class="btn pri blk" data-act="saveExp" data-id="${id||''}">保存</button>
+    </div></div>`;
+}
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='5改变实验-备份-'+today()+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('备份已下载');
+}
+function importJSON(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=function(){
+    const f=inp.files[0];if(!f)return;
+    const r=new FileReader();
+    r.onload=function(){
+      try{
+        const d=JSON.parse(r.result);
+        if(!d.experiments||!d.records)throw new Error('格式不对');
+        if(!confirm('导入会覆盖当前所有数据，确定吗？'))return;
+        S=d;save();render();toast('导入成功');
+      }catch(err){toast('导入失败：'+err.message)}
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
+/* ========== 事件 ========== */
+document.getElementById('tabbar').addEventListener('click',function(ev){
+  const b=ev.target.closest('button[data-tab]');if(!b)return;
+  document.querySelectorAll('#tabbar button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('p-'+b.dataset.tab).classList.add('on');
+  window.scrollTo(0,0);
+});
+document.addEventListener('click',function(ev){
+  const st=ev.target.closest('#shareStyle button');
+  if(st){
+    document.querySelectorAll('#shareStyle button').forEach(x=>x.classList.remove('on'));
+    st.classList.add('on');drawShare();return;
+  }
+  const t=ev.target.closest('[data-act]');if(!t)return;
+  const a=t.dataset.act,id=t.dataset.id;
+  if(a==='close'){if(ev.target.closest('[data-stop]')&&!ev.target.classList.contains('x'))return;closeModal();return}
+  if(a==='mark'){
+    const v=Number(t.dataset.v),d=today();
+    if(!S.records[d])S.records[d]={};
+    if(S.records[d][id]===v)delete S.records[d][id];else S.records[d][id]=v;
+    save();renderToday();renderData();renderShare();return;
+  }
+  if(a==='new'){openExpForm();return}
+  if(a==='edit'){openExpForm(id);return}
+  if(a==='toggle'){
+    const e=S.experiments.find(x=>x.id===id);if(!e)return;
+    if(e.status==='active'){e.status='ended';e.endedAt=today();toast('实验已结束，随时可以重新开始')}
+    else{e.status='active';e.endedAt=null;toast('实验已重新开始')}
+    save();render();return;
+  }
+  if(a==='del'){
+    const e=S.experiments.find(x=>x.id===id);if(!e)return;
+    if(!confirm('确定删除「'+e.name+'」？打卡记录也会一起删除。'))return;
+    S.experiments=S.experiments.filter(x=>x.id!==id);
+    for(const d in S.records)delete S.records[d][id];
+    save();render();toast('已删除');return;
+  }
+  if(a==='saveExp'){
+    const name=document.getElementById('f-name').value.trim();
+    if(!name){toast('请填项目名');return}
+    const data={name,
+      before:document.getElementById('f-before').value.trim(),
+      after:document.getElementById('f-after').value.trim(),
+      action:document.getElementById('f-action').value.trim()};
+    if(id){Object.assign(S.experiments.find(x=>x.id===id),data);toast('已更新')}
+    else{S.experiments.push({id:uid(),...data,createdAt:today(),status:'active',endedAt:null});toast('实验已创建，今天就开始吧')}
+    save();closeModal();render();return;
+  }
+  if(a==='export'){exportJSON();return}
+  if(a==='import'){importJSON();return}
+  if(a==='dl'){
+    const cv=document.getElementById('shareCv');if(!cv)return;
+    const e=S.experiments.find(x=>x.id===document.getElementById('shareSel').value);
+    const a2=document.createElement('a');
+    a2.download='5改变实验-'+(e?e.name:'分享')+'.png';
+    a2.href=cv.toDataURL('image/png');a2.click();toast('图片已保存');return;
+  }
+  if(a==='copy'){
+    const txt=document.getElementById('copyText').textContent;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(()=>toast('文案已复制')).catch(()=>fallbackCopy(txt));
+    }else fallbackCopy(txt);
+    return;
+  }
+});
+document.addEventListener('change',function(ev){if(ev.target.id==='shareSel')drawShare()});
+function fallbackCopy(txt){
+  const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');toast('文案已复制')}catch(e){toast('复制失败，请长按选择')}
+  ta.remove();
+}
+
+/* ========== 注册离线 ========== */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+render();
+})();
+</script>
+</body>
+</html>

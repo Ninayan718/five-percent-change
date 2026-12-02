@@ -1,0 +1,13 @@
+{
+  "name": "5% 改变实验",
+  "short_name": "5%改变",
+  "description": "每天一点点，只做一项也算没断",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF8F4",
+  "theme_color": "#E07A5F",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
