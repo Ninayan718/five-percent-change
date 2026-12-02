@@ -277,7 +277,9 @@ function renderToday(){
   if(!act.length){
     h+=`<div class="card empty"><div class="ic">◇</div><b>${isMakeup?'这天还没有进行中的实验':'还没有进行中的实验'}</b>
       <div>${isMakeup?'换一天试试，或回到今天':'去「实验」页添加一个小改变吧'}</div>
-      <div style="margin-top:16px"><button class="btn gh" data-act="openMakeup">补记其他日期</button></div></div>`;
+      <div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn pri" data-act="new">添加第一个实验</button>
+        <button class="btn gh" data-act="openMakeup">补记其他日期</button></div></div>`;
   }else{
     h+=`<div class="sec-title">${isMakeup?'那天的':'今天的'}小动作</div>`;
     act.forEach(e=>{

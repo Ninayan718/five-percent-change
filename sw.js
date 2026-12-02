@@ -1,4 +1,4 @@
-const CACHE='five-percent-e42d614d43';
+const CACHE='five-percent-46240d682a';
 const FILES=['./','./index.html','./apple-touch-icon.png','./manifest.json'];
 self.addEventListener('install',e=>e.waitUntil(
   caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())
