@@ -83,6 +83,8 @@ main{flex:1;padding:4px 14px 18px}
 .heat{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
 .heat i{width:17px;height:17px;border-radius:5px;display:block;position:relative}
 .heat i.y{background:var(--accent)}
+.heat i.m{background:#D9A441}
+.heat i.r{background:#A8CBB6}
 .heat i.n{background:#E5DED6}
 .heat i.q{background:#F3EFEA;border:1px dashed var(--line)}
 .heat i.t{background:var(--primary)}
@@ -136,6 +138,20 @@ select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:1
 .exp-actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 .info-line{font-size:12px;color:var(--soft);margin-top:6px}
 .divider{height:1px;background:var(--line);margin:14px 0}
+.tiers{display:flex;gap:5px;margin-top:8px}
+.tiers button{flex:1;padding:7px 2px;border-radius:9px;border:1px solid var(--line);
+  background:#fff;font-size:11.5px;font-weight:600;cursor:pointer;color:var(--soft);
+  font-family:inherit;transition:.15s}
+.tiers button.s1.sel{background:var(--primary);border-color:var(--primary);color:#fff}
+.tiers button.s2.sel{background:#D9A441;border-color:#D9A441;color:#fff}
+.tiers button.s3.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.tiers button.s0.sel{background:#B9B0A8;border-color:#B9B0A8;color:#fff}
+.act-lines{background:var(--bg);border-radius:9px;padding:8px 10px;margin-top:7px;font-size:11.5px;line-height:1.7;color:var(--soft)}
+.act-lines b{color:var(--primary-d)}
+.anchor{color:var(--accent);font-weight:700}
+.rest-tag{background:#F0EBE5;color:#9A9088}
+.rest-btn{border:1px dashed var(--line);background:transparent;color:var(--soft);
+  border-radius:9px;padding:6px 10px;font-size:11.5px;cursor:pointer;font-family:inherit}
 .quick-dates{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .quick-dates button{border:1px solid var(--line);background:#fff;border-radius:10px;
   padding:8px 12px;font-size:12.5px;color:var(--primary-d);cursor:pointer;font-family:inherit;font-weight:600}
@@ -206,30 +222,53 @@ function toast(msg){
 }
 
 /* ========== 计算 ========== */
+// 档位：0=没做 1=做了(标准) 2=做了(最低档) 3=做了(复活档)；1/2/3 都算"做了"
+const DONE=v=>v===1||v===2||v===3;
+function weekKey(ds){
+  const d=new Date(ds+'T00:00:00');const day=(d.getDay()+6)%7;
+  d.setDate(d.getDate()-day+3);const first=new Date(d.getFullYear(),0,4);
+  const fd=(first.getDay()+6)%7;first.setDate(first.getDate()-fd+3);
+  const w=1+Math.round((d-first)/604800000);
+  return d.getFullYear()+'-W'+String(w).padStart(2,'0');
+}
+function weekLabel(wk){const p=wk.split('-W');return p[0]+' 年第 '+Number(p[1])+' 周'}
 function shouldDo(e,ds){
   if(ds<e.createdAt)return false;
   if(e.status==='ended'&&e.endedAt&&ds>e.endedAt)return false;
+  if(e.restWeeks&&e.restWeeks.indexOf(weekKey(ds))>=0)return false;
   return true;
 }
 function calcStreak(e){
   let cur=today();
-  if(!(S.records[cur]&&S.records[cur][e.id]===1))cur=shift(cur,-1);
+  if(!(S.records[cur]&&DONE(S.records[cur][e.id])))cur=shift(cur,-1);
   let n=0;
   while(shouldDo(e,cur)){
     const r=S.records[cur];
-    if(r&&r[e.id]===1){n++;cur=shift(cur,-1)}else break;
+    if(r&&DONE(r[e.id])){n++;cur=shift(cur,-1)}else break;
   }
   return n;
 }
 function calcRate(e){
-  let done=0,total=0;
+  let done=0,total=0,low=0,mini=0;
   for(const ds in S.records){
     if(!shouldDo(e,ds))continue;
-    const r=S.records[ds];
-    if(r[e.id]===1){done++;total++}
-    else if(r[e.id]===0){total++}
+    const v=S.records[ds][e.id];
+    if(DONE(v)){done++;total++;if(v===2)low++;if(v===3)mini++}
+    else if(v===0){total++}
   }
-  return {done,total,rate:total?Math.round(done/total*100):0};
+  return {done,total,rate:total?Math.round(done/total*100):0,low,mini};
+}
+// 回归次数：从"没做/未做"之后重新启动的次数（第一次开始不计）
+function calcComebacks(e){
+  const dates=Object.keys(S.records).filter(d=>shouldDo(e,d)).sort();
+  let n=0,wasDone=false;
+  dates.forEach(d=>{
+    const v=S.records[d][e.id];
+    if(DONE(v)&&!wasDone)n++;
+    if(v===0)wasDone=false;
+    else if(DONE(v))wasDone=true;
+  });
+  return Math.max(0,n-1);
 }
 function recentDays(n){const a=[],t=today();for(let i=n-1;i>=0;i--)a.push(shift(t,-i));return a}
 function recordDays(){return Object.keys(S.records).filter(d=>Object.keys(S.records[d]).length).length}
@@ -244,14 +283,22 @@ function insights(){
   out.push('你一共记录了 <b>'+recordDays()+'</b> 天，累计完成 <b>'+td+'</b> 次小动作。');
   let best=null;
   S.experiments.forEach(e=>{const st=calcStreak(e);if(st>0&&(!best||st>best.st))best={e,st}});
-  if(best)out.push('「<b>'+esc(best.e.name)+'</b>」已经连续 <b>'+best.st+'</b> 天。'+(best.st>=7?'可以试试把它升级成 10% 了。':'保持住，别断。'));
+  if(best)out.push('「<b>'+esc(best.e.name)+'</b>」已经连续 <b>'+best.st+'</b> 天。'+(best.st>=21?'它已经在变轻松的路上了，别急着加码。':'保持住，别断。'));
+  // 回归次数优先鼓励
+  let cb=null;
+  S.experiments.forEach(e=>{const c=calcComebacks(e);if(c>0&&(!cb||c>cb.c))cb={e,c}});
+  if(cb)out.push('「<b>'+esc(cb.e.name)+'</b>」断过又回来了 <b>'+cb.c+'</b> 次。<b>能回来，比没断过更重要。</b>');
+  // 复活档使用提示
+  let rev=null;
+  S.experiments.forEach(e=>{const s=calcRate(e);if(s.mini>0&&(!rev||s.mini>rev.n))rev={e,n:s.mini}});
+  if(rev)out.push('「<b>'+esc(rev.e.name)+'</b>」用了 <b>'+rev.n+'</b> 次复活档。这正是它的用处——状态差的时候保住「我还在做」。');
   let worst=null;
   S.experiments.forEach(e=>{const s=calcRate(e);if(s.total>=3&&(!worst||s.rate<worst.r))worst={e,r:s.rate}});
   if(worst&&worst.r<60)out.push('「<b>'+esc(worst.e.name)+'</b>」完成率 '+worst.r+'%，有点难。要不要把小动作再切小一点？');
   const wc=[0,0,0,0,0,0,0],wd=[0,0,0,0,0,0,0];
   for(const ds in S.records){
     const w=new Date(ds+'T00:00:00').getDay();
-    for(const id in S.records[ds]){wc[w]++;if(S.records[ds][id]===1)wd[w]++}
+    for(const id in S.records[ds]){wc[w]++;if(DONE(S.records[ds][id]))wd[w]++}
   }
   let wbad=-1,wr=101;
   for(let i=0;i<7;i++){if(wc[i]>=3){const r=wd[i]/wc[i];if(r<wr){wr=r;wbad=i}}}
@@ -264,7 +311,7 @@ function insights(){
 function renderToday(){
   const isMakeup=viewDate!==today();
   const act=actsForDate(viewDate),rec=S.records[viewDate]||{};
-  const done=act.filter(e=>rec[e.id]===1).length;
+  const done=act.filter(e=>DONE(rec[e.id])).length;
   const marked=act.filter(e=>rec[e.id]!==undefined).length;
   let h=`<div class="today-head"><div><div class="date">${dateCN(viewDate)} ${weekCN(viewDate)}${isMakeup?' · 补记':''}</div>
     <div class="num">${done}<span> / ${act.length} 已做</span></div></div>
@@ -284,13 +331,19 @@ function renderToday(){
     h+=`<div class="sec-title">${isMakeup?'那天的':'今天的'}小动作</div>`;
     act.forEach(e=>{
       const v=rec[e.id];
+      const tag=v===1?'<span class="done-tag y">做了</span>':v===2?'<span class="done-tag y">最低档</span>':v===3?'<span class="done-tag y">复活档</span>':v===0?'<span class="done-tag n">没做</span>':'';
+      let lines='';
+      if(e.anchor)lines+=`<div><span class="anchor">${esc(e.anchor)}后 →</span> <b>${esc(e.action||e.after||'')}</b></div>`;
+      else lines+=`<div>${esc(e.action||e.after||'')}</div>`;
+      if(e.actionLow)lines+=`<div>最低档：${esc(e.actionLow)}</div>`;
+      if(e.actionMini)lines+=`<div>复活档：${esc(e.actionMini)}</div>`;
+      const linesHtml=(e.anchor||e.actionLow||e.actionMini)?`<div class="act-lines">${lines}</div>`:`<div class="act">${esc(e.action||e.after||'')}</div>`;
+      const btn=(val,cls,label)=>`<button class="${cls}${v===val?' sel':''}" data-act="mark" data-id="${e.id}" data-v="${val}">${label}</button>`;
       h+=`<div class="card"><div class="exp-item">
-        <div class="row between"><div class="nm">${esc(e.name)}</div>
-        ${v===1?'<span class="done-tag y">已做</span>':v===0?'<span class="done-tag n">没做</span>':''}</div>
-        <div class="act">${esc(e.action||e.after||'')}</div>
-        <div class="mark">
-          <button class="yes${v===1?' sel':''}" data-act="mark" data-id="${e.id}" data-v="1">做了</button>
-          <button class="no${v===0?' sel':''}" data-act="mark" data-id="${e.id}" data-v="0">没做</button>
+        <div class="row between"><div class="nm">${esc(e.name)}</div>${tag}</div>
+        ${linesHtml}
+        <div class="tiers">
+          ${btn(1,'s1','做了')}${btn(2,'s2','最低档')}${btn(3,'s3','复活档')}${btn(0,'s0','没做')}
         </div></div></div>`;
     });
   }
@@ -311,18 +364,24 @@ function renderExp(){
       <div style="margin-top:16px"><button class="btn pri" data-act="new">添加第一个实验</button></div></div>`;
   }else{
     S.experiments.forEach(e=>{
-      const st=calcRate(e);
+      const st=calcRate(e),cb=calcComebacks(e),wk=weekKey(today());
+      const resting=e.restWeeks&&e.restWeeks.indexOf(wk)>=0;
       h+=`<div class="card"><div class="row between"><div class="grow">
         <div class="row" style="gap:8px;flex-wrap:wrap"><b style="font-size:15px">${esc(e.name)}</b>
-        <span class="pill ${e.status==='active'?'on':'off'}">${e.status==='active'?'进行中':'已结束'}</span></div>
-        <div class="info-line">开始于 ${dateCN(e.createdAt)} · 完成 ${st.done} 次 · 完成率 ${st.rate}%</div>
+        <span class="pill ${e.status==='active'?'on':'off'}">${e.status==='active'?'进行中':'已结束'}</span>
+        ${resting?'<span class="pill rest-tag">本周休息</span>':''}</div>
+        <div class="info-line">开始于 ${dateCN(e.createdAt)} · 完成 ${st.done} 次 · 完成率 ${st.rate}% · 回归 ${cb} 次</div>
         </div></div>
         <div class="divider" style="margin:11px 0"></div>
         <div style="font-size:12.5px;color:var(--soft)">之前：${esc(e.before||'—')}</div>
         <div style="font-size:12.5px;color:var(--soft);margin-top:3px">现在：${esc(e.after||'—')}</div>
-        <div style="background:var(--primary-l);border-radius:10px;padding:8px 11px;margin-top:9px;font-size:13px;color:var(--primary-d)">小动作：${esc(e.action||'—')}</div>
+        <div style="background:var(--primary-l);border-radius:10px;padding:8px 11px;margin-top:9px;font-size:13px;color:var(--primary-d)">
+          ${e.anchor?`<span class="anchor">${esc(e.anchor)}后 →</span> `:''}${esc(e.action||'—')}</div>
+        ${(e.actionLow||e.actionMini)?`<div class="act-lines">
+          ${e.actionLow?'最低档：'+esc(e.actionLow)+'<br>':''}${e.actionMini?'复活档：'+esc(e.actionMini):''}</div>`:''}
         <div class="exp-actions">
           <button class="btn sm gh" data-act="edit" data-id="${e.id}">编辑</button>
+          <button class="btn sm gh" data-act="rest" data-id="${e.id}">${resting?'取消休息':'本周休息'}</button>
           <button class="btn sm ${e.status==='active'?'gh':'gr'}" data-act="toggle" data-id="${e.id}">${e.status==='active'?'结束实验':'重新开始'}</button>
           <button class="btn sm gh" data-act="del" data-id="${e.id}">删除</button>
         </div></div>`;
@@ -349,16 +408,17 @@ function renderData(){
     <div class="stat"><b>${recordDays()}</b><small>记录天数</small></div>
     <div class="stat"><b>${tt?Math.round(td/tt*100):0}%</b><small>总完成率</small></div></div></div>`;
   all.forEach(e=>{
-    const st=calcRate(e),streak=calcStreak(e),ds=recentDays(14);
+    const st=calcRate(e),streak=calcStreak(e),cb=calcComebacks(e),ds=recentDays(14);
     h+=`<div class="card"><div class="row between"><h2>${esc(e.name)}</h2>
       <span class="pill ${e.status==='active'?'on':'off'}">${e.status==='active'?'进行中':'已结束'}</span></div>
       <div class="stat-grid"><div class="stat"><b>${streak}</b><small>连续天数</small></div>
-      <div class="stat"><b>${st.rate}%</b><small>完成率</small></div>
-      <div class="stat"><b>${st.done}</b><small>累计做了</small></div></div>
-      <div class="muted" style="margin-top:14px">最近 14 天（绿=做了，灰=没做，虚线=未记录）</div><div class="heat">`;
+      <div class="stat"><b>${cb}</b><small>回归次数</small></div>
+      <div class="stat"><b>${st.rate}%</b><small>完成率</small></div></div>
+      <div class="info-line" style="margin-top:9px">累计做了 ${st.done} 次 · 其中最低档 ${st.low} 次 · 复活档 ${st.mini} 次</div>
+      <div class="muted" style="margin-top:14px">最近 14 天（深绿=做了，黄=最低档，浅绿=复活档，灰=没做，虚线=未记录）</div><div class="heat">`;
     ds.forEach(d=>{
       const v=S.records[d]?S.records[d][e.id]:undefined;
-      const cls=v===1?'y':v===0?'n':shouldDo(e,d)?'f':'q';
+      const cls=v===1?'y':v===2?'m':v===3?'r':v===0?'n':shouldDo(e,d)?'f':'q';
       h+=`<i class="${cls}" title="${d}"></i>`;
     });
     h+='</div></div>';
@@ -366,7 +426,7 @@ function renderData(){
   h+='<div class="card"><h2>最近 14 天趋势</h2><div class="muted">每天完成的小动作占比</div><div class="trend">';
   recentDays(14).forEach(d=>{
     const act=all.filter(e=>shouldDo(e,d));
-    const done=act.filter(e=>S.records[d]&&S.records[d][e.id]===1).length;
+    const done=act.filter(e=>S.records[d]&&DONE(S.records[d][e.id])).length;
     const pct=act.length?done/act.length*100:0;
     h+=`<div class="bar${pct>=60?' hi':''}" style="height:${Math.max(3,pct)}%" title="${dateCN(d)} ${Math.round(pct)}%"></div>`;
   });
@@ -416,11 +476,12 @@ function wrap(ctx,text,maxW,maxLines){
   return lines;
 }
 function buildCopy(e,style){
-  const st=calcRate(e),streak=calcStreak(e);
+  const st=calcRate(e),streak=calcStreak(e),cb=calcComebacks(e);
+  const anchor=e.anchor?e.anchor+'后 → ':'';
   if(style==='gzh'){
-    return `【5% 改变实验 · ${e.name}】\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n每天的小动作：${e.action||'—'}\n\n记录了 ${st.total} 天，做了 ${st.done} 次，完成率 ${st.rate}%。最长连续 ${streak} 天。\n\n不需要一下子变好。把「全部做到」换成「先做一点点」，三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #小言的爱与成长`;
+    return `【5% 改变实验 · ${e.name}】\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n每天的小动作：${anchor}${e.action||'—'}\n\n记录了 ${st.total} 天，做了 ${st.done} 次，完成率 ${st.rate}%。最长连续 ${streak} 天，断过又回来 ${cb} 次。\n\n不需要一下子变好。把「全部做到」换成「先做一点点」，三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #小言的爱与成长`;
   }
-  return `${e.name}｜第 ${st.total} 天，完成率 ${st.rate}%\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n每天只做一件事：${e.action||'—'}\n\n连续 ${streak} 天，累计做了 ${st.done} 次。\n原来改变不用狠，5% 就够。\n\n三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #三分钟热度也没关系 #自我观察 #小改变`;
+  return `${e.name}｜第 ${st.total} 天，完成率 ${st.rate}%\n\n之前：${e.before||'—'}\n现在：${e.after||'—'}\n${anchor?anchor+'就做：':'每天只做一件事：'}${e.action||'—'}\n\n连续 ${streak} 天，累计做了 ${st.done} 次，断过又回来 ${cb} 次。\n原来改变不用狠，5% 就够。\n\n三分钟热度也没关系，多来几个三分钟。\n\n#5%改变实验 #三分钟热度也没关系 #自我观察 #小改变`;
 }
 function drawShare(){
   const sel=document.getElementById('shareSel');if(!sel)return;
@@ -478,7 +539,7 @@ function drawShare(){
   y+=32;
   recentDays(14).forEach((d,i)=>{
     const v=S.records[d]?S.records[d][e.id]:undefined;
-    const c=v===1?acc:v===0?'#E5DED6':shouldDo(e,d)?'#F5F1ED':'#FAF7F3';
+    const c=DONE(v)?acc:v===0?'#E5DED6':shouldDo(e,d)?'#F5F1ED':'#FAF7F3';
     const x=48+i*47;
     rr(ctx,x,y,40,40,9,c);
     if(v===1){ctx.fillStyle='#fff';ctx.font='bold 16px '+F;ctx.textAlign='center';ctx.fillText('✓',x+20,y+26);ctx.textAlign='left'}
@@ -501,6 +562,7 @@ const SCENES=[
  {keys:['早睡','睡得早','早点睡','熬夜','睡眠','入睡','晚睡','睡不好','作息'],
   before:'躺下后刷手机到很晚，越刷越清醒',
   after:'提前一点点放下手机，困了就睡',
+  anchor:'睡前', low:'只提前 5 分钟放下手机', mini:'躺下就算，不看手机',
   acts:[
    {t:'手机充电器移到客厅，躺下不带手机进卧室',w:'改变环境，不用靠意志力'},
    {t:'只提前 15 分钟放下手机，不要求 10 点就睡',w:'5% 是 15 分钟，不是 1 小时'},
@@ -510,6 +572,7 @@ const SCENES=[
  {keys:['刷手机','玩手机','戒手机','短视频','抖音','短剧','社交媒体','屏幕','手机'],
   before:'一有空就刷，刷完反而更累',
   after:'只在固定时间刷，其他时候放远一点',
+  anchor:'想刷手机时', low:'拿起手机前先深呼吸 1 次', mini:'把手机翻过来放桌上',
   acts:[
    {t:'手机放在够不到的地方，需要时再起身拿',w:'增加一点距离，冲动就弱了'},
    {t:'想刷时先做 3 次深呼吸，再决定要不要刷',w:'只多 10 秒，给自己一个选择'},
@@ -519,6 +582,7 @@ const SCENES=[
  {keys:['运动','走路','跑步','健身','锻炼','散步','步数','活动'],
   before:'下班回家就瘫着，一步不想走',
   after:'每天动一小会儿',
+  anchor:'饭后', low:'下楼站 1 分钟', mini:'穿上运动鞋就算',
   acts:[
    {t:'饭后下楼走 10 分钟就回来',w:'10 分钟，不换衣服不打卡'},
    {t:'通勤提前一站下车，走完剩下的路',w:'嵌进已有动线，不用额外安排'},
@@ -528,6 +592,7 @@ const SCENES=[
  {keys:['读书','阅读','看书','书','看书记不住','阅读习惯'],
   before:'买了书放在那，翻两页就放下',
   after:'每天读一点点',
+  anchor:'睡前', low:'读 1 页', mini:'翻开书看一眼',
   acts:[
    {t:'每天读 5 页，读完就算完成',w:'5 页比「读完一本」容易太多'},
    {t:'把书放在枕头边，睡前读 2 页',w:'绑在已有习惯上'},
@@ -537,6 +602,7 @@ const SCENES=[
  {keys:['喝水','多喝水','饮水','忘喝水'],
   before:'一天到晚忘喝水，渴了才想起来',
   after:'时不时喝一点',
+  anchor:'起床后 / 上完厕所', low:'喝一口', mini:'把水杯拿起来',
   acts:[
    {t:'床头放一杯水，起床先喝一口',w:'放在看得见的地方'},
    {t:'桌上换个大水杯，看得见就会喝',w:'视觉提示最省力'},
@@ -546,6 +612,7 @@ const SCENES=[
  {keys:['写作','写东西','输出','创作','笔记','日记','更新','发文','公众号','小红书','写稿'],
   before:'想写但一直拖，打开文档就是空白',
   after:'每天写一点点',
+  anchor:'坐下后', low:'写 1 句话', mini:'打开文档就算',
   acts:[
    {t:'每天写 100 字，写完就关，不多写',w:'100 字比「写完一篇」轻太多'},
    {t:'先把标题写出来，哪怕很烂',w:'先有开头，后面就容易了'},
@@ -555,6 +622,7 @@ const SCENES=[
  {keys:['整理','收纳','断舍离','收拾','打扫','房间乱','桌子乱','清理'],
   before:'东西越堆越多，看着就烦',
   after:'每天理一点点',
+  anchor:'睡前', low:'收 1 件东西', mini:'看一眼要收的地方',
   acts:[
    {t:'每天只收 5 件东西，放回原位',w:'5 件是上限，不是目标'},
    {t:'睡前把桌面清空，只留明天要用的',w:'第二天醒来就清爽'},
@@ -564,6 +632,7 @@ const SCENES=[
  {keys:['少吃','零食','甜食','奶茶','情绪性饮食','吃多','减肥','控制饮食','夜宵','暴食'],
   before:'一烦就想吃，吃完又后悔',
   after:'想吃的冲动来了，先缓一缓',
+  anchor:'想吃的时候', low:'喝一口水', mini:'把零食拿远一点',
   acts:[
    {t:'想吃时先喝一杯水，等 5 分钟再决定',w:'冲动通常撑不过 5 分钟'},
    {t:'把零食从桌面移到柜子里，看不见就不想',w:'眼不见心不烦'},
@@ -573,6 +642,7 @@ const SCENES=[
  {keys:['早起','起得早','赖床','起床','早起困难'],
   before:'闹钟响了按掉，赖到最后一刻',
   after:'早一点点起来',
+  anchor:'闹钟响时', low:'坐起来就算', mini:'关掉闹钟',
   acts:[
    {t:'闹钟放远一点，必须起身才能关',w:'用动作代替意志'},
    {t:'只提前 10 分钟，不追求 6 点起',w:'10 分钟才是 5%'},
@@ -582,6 +652,7 @@ const SCENES=[
  {keys:['冥想','静心','放松','焦虑','情绪','平静','专注','静下来','胡思乱想'],
   before:'脑子停不下来，越想越乱',
   after:'每天安静一会儿',
+  anchor:'洗澡时', low:'安静 10 秒', mini:'停下手里的事',
   acts:[
    {t:'每天安静坐 2 分钟，什么都不做',w:'2 分钟，谁都能做到'},
    {t:'呼吸 10 次，数完就结束',w:'有终点，不会没完没了'},
@@ -591,6 +662,7 @@ const SCENES=[
  {keys:['孩子','娃','陪孩子','亲子','儿子','女儿','宝宝','陪伴'],
   before:'人在旁边，心在手机上',
   after:'每天专心陪一小会儿',
+  anchor:'孩子说话时', low:'看着他 10 秒', mini:'放下手机',
   acts:[
    {t:'每天专心陪 10 分钟，不看手机',w:'10 分钟全身心，胜过 1 小时心不在焉'},
    {t:'孩子说话时蹲下来看着他',w:'一个动作，改变沟通质量'},
@@ -600,6 +672,7 @@ const SCENES=[
  {keys:['追剧','电视剧','刷剧','熬夜看','视频','看剧','电影','继续看'],
   before:'一集接一集，停不下来',
   after:'看到一定程度就停',
+  anchor:'一集结束时', low:'按暂停', mini:'把遥控器放下',
   acts:[
    {t:'只看一集，看完立刻关掉',w:'一集是一集的边界'},
    {t:'把自动播放关掉，每集手动点',w:'手动那一下就是刹车'},
@@ -629,8 +702,13 @@ function openExpForm(id,prefill){
       <div class="form-field"><label>项目名</label><input id="f-name" value="${esc(V('name'))}" placeholder="例如：睡前不刷手机"></div>
       <div class="form-field"><label>之前是怎么样的</label><textarea id="f-before" placeholder="例如：睡前刷手机 60 分钟，越刷越精神">${esc(V('before'))}</textarea></div>
       <div class="form-field"><label>现在要怎么改</label><textarea id="f-after" placeholder="例如：睡前改成读几页书，困了就睡">${esc(V('after'))}</textarea></div>
-      <div class="form-field"><label>具体的小动作</label><textarea id="f-action" placeholder="例如：躺下后读 5 页书，手机放客厅">${esc(V('action'))}</textarea>
+      <div class="form-field"><label>绑定在哪个动作之后（可空）</label><input id="f-anchor" value="${esc(V('anchor'))}" placeholder="例如：刷完牙后 / 坐下后 / 午饭后">
+        <div class="hint">绑定已有动作当触发器，不用靠「记得去做」</div></div>
+      <div class="form-field"><label>具体的小动作（标准档）</label><textarea id="f-action" placeholder="例如：读 5 页书">${esc(V('action'))}</textarea>
         <div class="hint">越小越好，小到不可能失败</div></div>
+      <div class="form-field"><label>最低档（状态差时做到这个）</label><input id="f-low" value="${esc(V('actionLow'))}" placeholder="例如：读 1 页"></div>
+      <div class="form-field"><label>复活档（断过之后回来，做到这个就行）</label><input id="f-mini" value="${esc(V('actionMini'))}" placeholder="例如：翻开书，看一眼就算">
+        <div class="hint">后两档可留空；填了就能在打卡时选，保住「我还在做」</div></div>
       <button class="btn gr blk" data-act="decompose" data-id="${id||''}" style="margin-bottom:10px">帮我拆解 5% 动作</button>
       <button class="btn pri blk" data-act="saveExp" data-id="${id||''}">保存</button>
     </div></div>`;
@@ -641,7 +719,10 @@ function saveFormDraft(id){
     name:(document.getElementById('f-name')||{}).value||'',
     before:(document.getElementById('f-before')||{}).value||'',
     after:(document.getElementById('f-after')||{}).value||'',
-    action:(document.getElementById('f-action')||{}).value||''
+    anchor:(document.getElementById('f-anchor')||{}).value||'',
+    action:(document.getElementById('f-action')||{}).value||'',
+    actionLow:(document.getElementById('f-low')||{}).value||'',
+    actionMini:(document.getElementById('f-mini')||{}).value||''
   };
 }
 function openDecompose(goal){
@@ -652,8 +733,8 @@ function openDecompose(goal){
   if(sc){
     h+=`<div class="insight" style="margin-bottom:12px">匹配到「${esc(sc.keys[0])}」场景，给你 ${sc.acts.length} 个候选：</div>`;
     sc.acts.forEach((a,i)=>{
-      h+=`<div class="decomp-item"><div class="decomp-act">${esc(a.t)}</div>
-        <div class="decomp-why">${esc(a.w)}</div>
+      h+=`<div class="decomp-item"><div class="decomp-act">${esc(sc.anchor?sc.anchor+'后 → ':'')}${esc(a.t)}</div>
+        <div class="decomp-why">${esc(a.w)}${sc.low?' · 最低档：'+esc(sc.low):''}${sc.mini?' · 复活档：'+esc(sc.mini):''}</div>
         <button class="btn sm gr" data-act="pickScene" data-si="${SCENES.indexOf(sc)}" data-ai="${i}">用这个</button></div>`;
     });
   }else{
@@ -672,7 +753,11 @@ function applyScene(si,ai){
   const sc=SCENES[Number(si)],a=sc&&sc.acts[Number(ai)];if(!a)return;
   const d=formDraft||{};
   openExpForm(d.editingId||null,{
-    name:d.name||sc.keys[0],before:d.before||sc.before,after:d.after||sc.after,action:a.t
+    name:d.name||sc.keys[0],before:d.before||sc.before,after:d.after||sc.after,
+    anchor:d.anchor||sc.anchor||'',
+    action:a.t,
+    actionLow:d.actionLow||sc.low||'',
+    actionMini:d.actionMini||sc.mini||''
   });
   toast('已填进表单，可以再改');
 }
@@ -773,6 +858,14 @@ document.addEventListener('click',function(ev){
   }
   if(a==='new'){openExpForm();return}
   if(a==='edit'){openExpForm(id);return}
+  if(a==='rest'){
+    const e=S.experiments.find(x=>x.id===id);if(!e)return;
+    if(!e.restWeeks)e.restWeeks=[];
+    const wk=weekKey(today()),i=e.restWeeks.indexOf(wk);
+    if(i>=0){e.restWeeks.splice(i,1);toast('已取消本周休息')}
+    else{e.restWeeks.push(wk);toast('本周已设为休息周，不算断')}
+    save();render();return;
+  }
   if(a==='toggle'){
     const e=S.experiments.find(x=>x.id===id);if(!e)return;
     if(e.status==='active'){e.status='ended';e.endedAt=today();toast('实验已结束，随时可以重新开始')}
@@ -792,9 +885,12 @@ document.addEventListener('click',function(ev){
     const data={name,
       before:document.getElementById('f-before').value.trim(),
       after:document.getElementById('f-after').value.trim(),
-      action:document.getElementById('f-action').value.trim()};
+      anchor:document.getElementById('f-anchor').value.trim(),
+      action:document.getElementById('f-action').value.trim(),
+      actionLow:document.getElementById('f-low').value.trim(),
+      actionMini:document.getElementById('f-mini').value.trim()};
     if(id){Object.assign(S.experiments.find(x=>x.id===id),data);toast('已更新')}
-    else{S.experiments.push({id:uid(),...data,createdAt:today(),status:'active',endedAt:null});toast('实验已创建，今天就开始吧')}
+    else{S.experiments.push({id:uid(),...data,createdAt:today(),status:'active',endedAt:null,restWeeks:[]});toast('实验已创建，今天就开始吧')}
     save();closeModal();render();return;
   }
   if(a==='export'){exportJSON();return}
