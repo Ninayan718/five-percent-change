@@ -136,6 +136,17 @@ select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:1
 .exp-actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 .info-line{font-size:12px;color:var(--soft);margin-top:6px}
 .divider{height:1px;background:var(--line);margin:14px 0}
+.quick-dates{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.quick-dates button{border:1px solid var(--line);background:#fff;border-radius:10px;
+  padding:8px 12px;font-size:12.5px;color:var(--primary-d);cursor:pointer;font-family:inherit;font-weight:600}
+.quick-dates button:active{background:var(--primary-l)}
+.back-today{border:1px solid var(--primary);background:#fff;color:var(--primary);
+  border-radius:10px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.decomp-item{background:var(--bg);border-radius:13px;padding:12px 13px;margin-bottom:9px;border:1px solid var(--line)}
+.decomp-act{font-size:14px;font-weight:600;line-height:1.5}
+.decomp-why{font-size:11.5px;color:var(--soft);margin:4px 0 9px}
+.makeup-note{background:var(--accent-l);color:#406A55;border-radius:10px;padding:8px 11px;
+  font-size:12px;margin-bottom:12px}
 @media(min-width:520px){.app{box-shadow:0 0 40px rgba(90,70,55,.06);min-height:100vh}}
 </style>
 </head>
@@ -166,6 +177,8 @@ select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:1
 /* ========== 存储 ========== */
 const KEY='five-percent-change-v1';
 let S=load();
+let viewDate=today();      // 今日页当前查看的日期（补记时指向过去）
+let formDraft=null;        // 拆解时暂存表单内容
 function load(){
   try{
     const raw=localStorage.getItem(KEY);
@@ -220,6 +233,8 @@ function calcRate(e){
 }
 function recentDays(n){const a=[],t=today();for(let i=n-1;i>=0;i--)a.push(shift(t,-i));return a}
 function recordDays(){return Object.keys(S.records).filter(d=>Object.keys(S.records[d]).length).length}
+// 某天应该做的实验（含当时进行中、后来已结束的）
+function actsForDate(ds){return S.experiments.filter(e=>ds>=e.createdAt&&(!e.endedAt||ds<=e.endedAt))}
 
 function insights(){
   const out=[];
@@ -247,20 +262,24 @@ function insights(){
 
 /* ========== 渲染 ========== */
 function renderToday(){
-  const act=S.experiments.filter(e=>e.status==='active');
-  const t=today(),rec=S.records[t]||{};
+  const isMakeup=viewDate!==today();
+  const act=actsForDate(viewDate),rec=S.records[viewDate]||{};
   const done=act.filter(e=>rec[e.id]===1).length;
   const marked=act.filter(e=>rec[e.id]!==undefined).length;
-  let h=`<div class="today-head"><div><div class="date">${dateCN(t)} ${weekCN(t)}</div>
+  let h=`<div class="today-head"><div><div class="date">${dateCN(viewDate)} ${weekCN(viewDate)}${isMakeup?' · 补记':''}</div>
     <div class="num">${done}<span> / ${act.length} 已做</span></div></div>
-    <div class="muted">今日已记 ${marked} 项</div></div>
+    <div class="muted">已记 ${marked} 项</div></div>
     <div class="prog"><i style="width:${act.length?done/act.length*100:0}%"></i></div>`;
+  if(isMakeup){
+    h+=`<div class="makeup-note row between"><span>正在补记 ${dateCN(viewDate)}，改动只影响这一天</span>
+      <button class="back-today" data-act="backToday">回到今天</button></div>`;
+  }
   if(!act.length){
-    h+=`<div class="card empty"><div class="ic">◇</div><b>还没有进行中的实验</b>
-      <div>去「实验」页添加一个小改变吧</div>
-      <div style="margin-top:16px"><button class="btn pri" data-act="new">添加第一个实验</button></div></div>`;
+    h+=`<div class="card empty"><div class="ic">◇</div><b>${isMakeup?'这天还没有进行中的实验':'还没有进行中的实验'}</b>
+      <div>${isMakeup?'换一天试试，或回到今天':'去「实验」页添加一个小改变吧'}</div>
+      <div style="margin-top:16px"><button class="btn gh" data-act="openMakeup">补记其他日期</button></div></div>`;
   }else{
-    h+='<div class="sec-title">今天的小动作</div>';
+    h+=`<div class="sec-title">${isMakeup?'那天的':'今天的'}小动作</div>`;
     act.forEach(e=>{
       const v=rec[e.id];
       h+=`<div class="card"><div class="exp-item">
@@ -273,8 +292,11 @@ function renderToday(){
         </div></div></div>`;
     });
   }
-  h+=`<div class="card" style="background:var(--primary-l);border-color:transparent">
-    <div class="muted" style="color:var(--primary-d)">5% 改变不是要你做到完美，是把「全部做到」换成「先做一点点」。今天只做一项，也算没断。</div></div>`;
+  if(act.length){
+    h+=`<button class="btn gh blk" data-act="openMakeup" style="margin-top:4px">${isMakeup?'换一天补记':'忘了记？补记其他日期'}</button>`;
+  }
+  h+=`<div class="card" style="background:var(--primary-l);border-color:transparent;margin-top:12px">
+    <div class="muted" style="color:var(--primary-d)">5% 改变不是要你做到完美，是把「全部做到」换成「先做一点点」。${isMakeup?'补记时只记真实发生的，别给自己补满分。':'今天只做一项，也算没断。'}</div></div>`;
   document.getElementById('p-today').innerHTML=h;
 }
 
@@ -472,21 +494,185 @@ function drawShare(){
   const box=document.getElementById('copyText');if(box)box.textContent=buildCopy(e,style);
 }
 
+/* ========== 5% 拆解助手（离线模板库） ========== */
+const SCENES=[
+ {keys:['早睡','睡得早','早点睡','熬夜','睡眠','入睡','晚睡','睡不好','作息'],
+  before:'躺下后刷手机到很晚，越刷越清醒',
+  after:'提前一点点放下手机，困了就睡',
+  acts:[
+   {t:'手机充电器移到客厅，躺下不带手机进卧室',w:'改变环境，不用靠意志力'},
+   {t:'只提前 15 分钟放下手机，不要求 10 点就睡',w:'5% 是 15 分钟，不是 1 小时'},
+   {t:'设一个 23:45 的闹钟，响了就关灯',w:'有明确触发点，不用一直纠结'},
+   {t:'躺下后改听 5 分钟白噪音，不看屏幕',w:'替换而不是硬戒'},
+   {t:'把明天要穿的衣服先放好，当作「要睡了」的信号',w:'一个小仪式，帮大脑切换'}]},
+ {keys:['刷手机','玩手机','戒手机','短视频','抖音','短剧','社交媒体','屏幕','手机'],
+  before:'一有空就刷，刷完反而更累',
+  after:'只在固定时间刷，其他时候放远一点',
+  acts:[
+   {t:'手机放在够不到的地方，需要时再起身拿',w:'增加一点距离，冲动就弱了'},
+   {t:'想刷时先做 3 次深呼吸，再决定要不要刷',w:'只多 10 秒，给自己一个选择'},
+   {t:'关掉一个最常刷的 App 的通知',w:'少一个入口，少一次被打断'},
+   {t:'每天只设一个「刷手机时间」，比如饭后 20 分钟',w:'不是戒，是给它一个位置'},
+   {t:'把手机旁边的东西换成一本书，顺手就能拿',w:'换个默认选项'}]},
+ {keys:['运动','走路','跑步','健身','锻炼','散步','步数','活动'],
+  before:'下班回家就瘫着，一步不想走',
+  after:'每天动一小会儿',
+  acts:[
+   {t:'饭后下楼走 10 分钟就回来',w:'10 分钟，不换衣服不打卡'},
+   {t:'通勤提前一站下车，走完剩下的路',w:'嵌进已有动线，不用额外安排'},
+   {t:'每坐 1 小时站起来伸展 1 分钟',w:'一次 1 分钟，做不到才奇怪'},
+   {t:'把运动鞋放门口，出门顺手穿上',w:'降低启动成本'},
+   {t:'跟着视频做 5 分钟拉伸，做完就停',w:'不追求出汗，只追求开始'}]},
+ {keys:['读书','阅读','看书','书','看书记不住','阅读习惯'],
+  before:'买了书放在那，翻两页就放下',
+  after:'每天读一点点',
+  acts:[
+   {t:'每天读 5 页，读完就算完成',w:'5 页比「读完一本」容易太多'},
+   {t:'把书放在枕头边，睡前读 2 页',w:'绑在已有习惯上'},
+   {t:'通勤时读 10 分钟，不看手机',w:'用固定时间段替代'},
+   {t:'读完一页写一句话，不用长',w:'让「读过」留下痕迹'},
+   {t:'先读纸质书，避开手机弹窗',w:'换载体，少干扰'}]},
+ {keys:['喝水','多喝水','饮水','忘喝水'],
+  before:'一天到晚忘喝水，渴了才想起来',
+  after:'时不时喝一点',
+  acts:[
+   {t:'床头放一杯水，起床先喝一口',w:'放在看得见的地方'},
+   {t:'桌上换个大水杯，看得见就会喝',w:'视觉提示最省力'},
+   {t:'每次上完厕所就喝两口',w:'绑定已有动作，不用记'},
+   {t:'手机设两个整点提醒，响了就喝',w:'把记忆外包给手机'},
+   {t:'今天先只把第一杯饮料换成白水',w:'只换一杯，不戒全部'}]},
+ {keys:['写作','写东西','输出','创作','笔记','日记','更新','发文','公众号','小红书','写稿'],
+  before:'想写但一直拖，打开文档就是空白',
+  after:'每天写一点点',
+  acts:[
+   {t:'每天写 100 字，写完就关，不多写',w:'100 字比「写完一篇」轻太多'},
+   {t:'先把标题写出来，哪怕很烂',w:'先有开头，后面就容易了'},
+   {t:'用语音说 1 分钟，转文字当草稿',w:'说比写门槛低'},
+   {t:'固定一个时间坐下来写 5 分钟',w:'时间到了就停，不逼自己'},
+   {t:'写今天发生的一件小事，不追求完整',w:'素材就在眼前'}]},
+ {keys:['整理','收纳','断舍离','收拾','打扫','房间乱','桌子乱','清理'],
+  before:'东西越堆越多，看着就烦',
+  after:'每天理一点点',
+  acts:[
+   {t:'每天只收 5 件东西，放回原位',w:'5 件是上限，不是目标'},
+   {t:'睡前把桌面清空，只留明天要用的',w:'第二天醒来就清爽'},
+   {t:'出门前顺手扔掉 1 件垃圾',w:'1 件，随手的事'},
+   {t:'一周只整理一个抽屉',w:'把大工程拆成 52 小份'},
+   {t:'东西用完立刻放回，不攒着',w:'改掉「待会再收」'}]},
+ {keys:['少吃','零食','甜食','奶茶','情绪性饮食','吃多','减肥','控制饮食','夜宵','暴食'],
+  before:'一烦就想吃，吃完又后悔',
+  after:'想吃的冲动来了，先缓一缓',
+  acts:[
+   {t:'想吃时先喝一杯水，等 5 分钟再决定',w:'冲动通常撑不过 5 分钟'},
+   {t:'把零食从桌面移到柜子里，看不见就不想',w:'眼不见心不烦'},
+   {t:'每次只拿一小份，不整包拿',w:'不禁止，只控量'},
+   {t:'烦的时候先写一句话，再决定吃不吃',w:'给情绪一个出口'},
+   {t:'把奶茶换成无糖，只改甜度',w:'只改一个变量'}]},
+ {keys:['早起','起得早','赖床','起床','早起困难'],
+  before:'闹钟响了按掉，赖到最后一刻',
+  after:'早一点点起来',
+  acts:[
+   {t:'闹钟放远一点，必须起身才能关',w:'用动作代替意志'},
+   {t:'只提前 10 分钟，不追求 6 点起',w:'10 分钟才是 5%'},
+   {t:'起来先开窗，让光进来',w:'光线帮身体醒过来'},
+   {t:'前一晚把水准备好，起床先喝',w:'给起床一个理由'},
+   {t:'起床后先做一件喜欢的小事',w:'让早起有奖励'}]},
+ {keys:['冥想','静心','放松','焦虑','情绪','平静','专注','静下来','胡思乱想'],
+  before:'脑子停不下来，越想越乱',
+  after:'每天安静一会儿',
+  acts:[
+   {t:'每天安静坐 2 分钟，什么都不做',w:'2 分钟，谁都能做到'},
+   {t:'呼吸 10 次，数完就结束',w:'有终点，不会没完没了'},
+   {t:'洗澡时只感受水，不想事',w:'绑在已有习惯上'},
+   {t:'睡前写下一件烦心事，放下笔就结束',w:'把念头交出去'},
+   {t:'走路时只听脚步声，1 分钟',w:'把注意力拉回身体'}]},
+ {keys:['孩子','娃','陪孩子','亲子','儿子','女儿','宝宝','陪伴'],
+  before:'人在旁边，心在手机上',
+  after:'每天专心陪一小会儿',
+  acts:[
+   {t:'每天专心陪 10 分钟，不看手机',w:'10 分钟全身心，胜过 1 小时心不在焉'},
+   {t:'孩子说话时蹲下来看着他',w:'一个动作，改变沟通质量'},
+   {t:'睡前多讲 1 本书，哪怕只有 2 页',w:'从「1 本」开始'},
+   {t:'一起做一件小事，比如叠衣服',w:'陪伴藏在日常里'},
+   {t:'孩子分享时先不评价，只回应',w:'少说教，多听'}]},
+ {keys:['追剧','电视剧','刷剧','熬夜看','视频','看剧','电影','继续看'],
+  before:'一集接一集，停不下来',
+  after:'看到一定程度就停',
+  acts:[
+   {t:'只看一集，看完立刻关掉',w:'一集是一集的边界'},
+   {t:'把自动播放关掉，每集手动点',w:'手动那一下就是刹车'},
+   {t:'设一个「该停了」的闹钟',w:'把决定交给闹钟'},
+   {t:'看到一半先记下「下次从哪看」',w:'给停下一个交代'},
+   {t:'睡前 30 分钟不看屏幕',w:'睡前是重灾区，先守这段'}]}
+];
+function matchScene(text){
+  const s=String(text||'').toLowerCase();let best=null,score=0;
+  SCENES.forEach(sc=>{let n=0;sc.keys.forEach(k=>{if(s.indexOf(k.toLowerCase())>=0)n+=k.length});if(n>score){score=n;best=sc}});
+  return best;
+}
+function buildPrompt(goal){
+  return '我想改变：'+(goal||'（填你的目标）')+'\n\n请帮我用「5% 改变」的思路拆解：\n1. 之前是怎么样的（具体描述旧行为）\n2. 现在要怎么改（方向，不要贪多）\n3. 具体的小动作（要求：小到不可能失败、有明确触发点、做了/没做很清晰）\n\n要求：\n- 只改 5%，不要建议彻底改变\n- 给出 3 个候选小动作，每个一句话\n- 语气像朋友聊天，不要说教';
+}
+
 /* ========== 弹窗 ========== */
 function closeModal(){document.getElementById('modal').innerHTML=''}
-function openExpForm(id){
+function openExpForm(id,prefill){
   const e=id?S.experiments.find(x=>x.id===id):null;
+  const d=prefill||{};
+  const V=k=>d[k]!==undefined?d[k]:(e?(e[k]||''):'');
   document.getElementById('modal').innerHTML=`<div class="mask" data-act="close">
     <div class="sheet" data-stop="1">
       <span class="x" data-act="close">×</span><h3>${e?'编辑实验':'新建 5% 改变实验'}</h3>
-      ${e?'':'<div class="muted" style="margin:-8px 0 16px">先说清之前怎样、现在想怎么改，再定一个每天能做的小动作。</div>'}
-      <div class="form-field"><label>项目名</label><input id="f-name" value="${esc(e?e.name:'')}" placeholder="例如：睡前不刷手机"></div>
-      <div class="form-field"><label>之前是怎么样的</label><textarea id="f-before" placeholder="例如：睡前刷手机 60 分钟，越刷越精神">${esc(e?e.before:'')}</textarea></div>
-      <div class="form-field"><label>现在要怎么改</label><textarea id="f-after" placeholder="例如：睡前改成读几页书，困了就睡">${esc(e?e.after:'')}</textarea></div>
-      <div class="form-field"><label>具体的小动作</label><textarea id="f-action" placeholder="例如：躺下后读 5 页书，手机放客厅">${esc(e?e.action:'')}</textarea>
+      ${e?'':'<div class="muted" style="margin:-8px 0 14px">先说清之前怎样、现在想怎么改，再定一个每天能做的小动作。</div>'}
+      <div class="form-field"><label>项目名</label><input id="f-name" value="${esc(V('name'))}" placeholder="例如：睡前不刷手机"></div>
+      <div class="form-field"><label>之前是怎么样的</label><textarea id="f-before" placeholder="例如：睡前刷手机 60 分钟，越刷越精神">${esc(V('before'))}</textarea></div>
+      <div class="form-field"><label>现在要怎么改</label><textarea id="f-after" placeholder="例如：睡前改成读几页书，困了就睡">${esc(V('after'))}</textarea></div>
+      <div class="form-field"><label>具体的小动作</label><textarea id="f-action" placeholder="例如：躺下后读 5 页书，手机放客厅">${esc(V('action'))}</textarea>
         <div class="hint">越小越好，小到不可能失败</div></div>
+      <button class="btn gr blk" data-act="decompose" data-id="${id||''}" style="margin-bottom:10px">帮我拆解 5% 动作</button>
       <button class="btn pri blk" data-act="saveExp" data-id="${id||''}">保存</button>
     </div></div>`;
+}
+function saveFormDraft(id){
+  formDraft={
+    editingId:id||null,
+    name:(document.getElementById('f-name')||{}).value||'',
+    before:(document.getElementById('f-before')||{}).value||'',
+    after:(document.getElementById('f-after')||{}).value||'',
+    action:(document.getElementById('f-action')||{}).value||''
+  };
+}
+function openDecompose(goal){
+  const g=String(goal||'').trim(),sc=matchScene(g);
+  let h=`<div class="mask" data-act="close"><div class="sheet" data-stop="1">
+    <span class="x" data-act="close">×</span><h3>把「${esc(g||'目标')}」拆成 5%</h3>
+    <div class="muted" style="margin:-8px 0 14px">选一个最容易做到的，小到不可能失败。</div>`;
+  if(sc){
+    h+=`<div class="insight" style="margin-bottom:12px">匹配到「${esc(sc.keys[0])}」场景，给你 ${sc.acts.length} 个候选：</div>`;
+    sc.acts.forEach((a,i)=>{
+      h+=`<div class="decomp-item"><div class="decomp-act">${esc(a.t)}</div>
+        <div class="decomp-why">${esc(a.w)}</div>
+        <button class="btn sm gr" data-act="pickScene" data-si="${SCENES.indexOf(sc)}" data-ai="${i}">用这个</button></div>`;
+    });
+  }else{
+    h+=`<div class="insight" style="margin-bottom:12px">没匹配到现成模板。复制下面这段去问任意 AI，把结果填回表单就行。</div>
+      <div class="copybox" id="d-prompt">${esc(buildPrompt(g))}</div>
+      <button class="btn gr blk" data-act="copyPrompt" style="margin-bottom:12px">复制 Prompt</button>`;
+  }
+  h+=`<div class="divider"></div>
+    <div class="form-field" style="margin-bottom:10px"><label>换个说法再拆一次</label>
+      <input id="d-goal" value="${esc(g)}" placeholder="例如：我想早睡"></div>
+    <button class="btn pri blk" data-act="redoDecompose">重新拆解</button>
+  </div></div>`;
+  document.getElementById('modal').innerHTML=h;
+}
+function applyScene(si,ai){
+  const sc=SCENES[Number(si)],a=sc&&sc.acts[Number(ai)];if(!a)return;
+  const d=formDraft||{};
+  openExpForm(d.editingId||null,{
+    name:d.name||sc.keys[0],before:d.before||sc.before,after:d.after||sc.after,action:a.t
+  });
+  toast('已填进表单，可以再改');
 }
 function exportJSON(){
   const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
@@ -531,10 +717,57 @@ document.addEventListener('click',function(ev){
   const a=t.dataset.act,id=t.dataset.id;
   if(a==='close'){if(ev.target.closest('[data-stop]')&&!ev.target.classList.contains('x'))return;closeModal();return}
   if(a==='mark'){
-    const v=Number(t.dataset.v),d=today();
+    const v=Number(t.dataset.v),d=viewDate;
     if(!S.records[d])S.records[d]={};
     if(S.records[d][id]===v)delete S.records[d][id];else S.records[d][id]=v;
     save();renderToday();renderData();renderShare();return;
+  }
+  if(a==='openMakeup'){
+    const earliest=S.experiments.reduce((m,e)=>!m||e.createdAt<m?e.createdAt:m,'');
+    const min=earliest||shift(today(),-60);
+    document.getElementById('modal').innerHTML=`<div class="mask" data-act="close">
+      <div class="sheet" data-stop="1">
+        <span class="x" data-act="close">×</span><h3>补记哪一天？</h3>
+        <div class="muted" style="margin:-8px 0 14px">选一个过去的日子，补上当天的小动作。</div>
+        <div class="quick-dates">
+          <button data-act="quickDate" data-d="1">昨天</button>
+          <button data-act="quickDate" data-d="2">前天</button>
+          <button data-act="quickDate" data-d="3">3 天前</button>
+          <button data-act="quickDate" data-d="7">7 天前</button>
+        </div>
+        <div class="form-field"><label>或选择具体日期</label>
+          <input type="date" id="makeupDate" min="${min}" max="${today()}" value="${viewDate}"></div>
+        <button class="btn pri blk" data-act="confirmDate">去补记</button>
+      </div></div>`;
+    return;
+  }
+  if(a==='quickDate'){
+    viewDate=shift(today(),-Number(t.dataset.d));
+    closeModal();renderToday();window.scrollTo(0,0);toast('正在补记 '+dateCN(viewDate));return;
+  }
+  if(a==='confirmDate'){
+    const v=document.getElementById('makeupDate').value;
+    if(!v){toast('请选日期');return}
+    if(v>today()){toast('不能补记未来的日子');return}
+    viewDate=v;closeModal();renderToday();window.scrollTo(0,0);toast('正在补记 '+dateCN(viewDate));return;
+  }
+  if(a==='backToday'){
+    viewDate=today();renderToday();window.scrollTo(0,0);toast('回到今天');return;
+  }
+  if(a==='decompose'){
+    saveFormDraft(t.dataset.id);
+    openDecompose(formDraft.name);return;
+  }
+  if(a==='pickScene'){applyScene(t.dataset.si,t.dataset.ai);return}
+  if(a==='redoDecompose'){
+    openDecompose((document.getElementById('d-goal')||{}).value||'');return;
+  }
+  if(a==='copyPrompt'){
+    const txt=document.getElementById('d-prompt').textContent;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(()=>toast('Prompt 已复制')).catch(()=>fallbackCopy(txt));
+    }else fallbackCopy(txt);
+    return;
   }
   if(a==='new'){openExpForm();return}
   if(a==='edit'){openExpForm(id);return}

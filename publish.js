@@ -26,8 +26,9 @@ trySh(`git -c user.name="${user}" -c user.email="${user}@users.noreply.github.co
 
 console.log('[3/4] 推送到 main...');
 trySh('git remote remove origin');
-sh(`git remote add origin https://github.com/${user}/${repo}.git`);
-sh(`git -c http.extraHeader="AUTHORIZATION: bearer ${token}" push -u origin main --force`);
+sh(`git remote add origin https://x-access-token:${token}@github.com/${user}/${repo}.git`);
+sh('git push -u origin main --force');
+sh(`git remote set-url origin https://github.com/${user}/${repo}.git`);
 
 console.log('[4/4] 开启 GitHub Pages...');
 trySh(`curl -s -X POST -H "Authorization: token ${token}" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" -d '{"source":{"branch":"main","path":"/"}}' ${api}/repos/${user}/${repo}/pages`);
